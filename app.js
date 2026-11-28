@@ -24,8 +24,10 @@ const stopBtn = document.getElementById('stop');
 const overlayEl = document.getElementById('overlay');
 const gamepadBtn = document.getElementById('gamepad');
 const hintEl = document.getElementById('hint');
+const viewEl = document.getElementById('view');
 
 let ws = null;
+let pc = null;
 let xrSession = null;
 let simTimer = null;
 // Joystick state: whether it is on, the drag in progress, and the distance it
@@ -42,12 +44,20 @@ let zoom = 1;
 // -- Link to Blender -------------------------------------------------------
 
 function connect() {
-  const target = new URLSearchParams(location.search).get('ws');
+  // A copy of this page hosted over HTTPS reaches Blender with ?ws=ws://<LAN IP>:<port>/ws.
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  ws = new WebSocket(target || `${scheme}//${location.host}/ws`);
-  ws.onerror = () => { messageEl && (messageEl.textContent = 'WebSocket error to ' + (target || location.host)); };
-  ws.onopen = () => { linkEl.textContent = 'Blender: connected'; };
+  ws = new WebSocket(new URLSearchParams(location.search).get('ws') || `${scheme}//${location.host}/ws`);
+  ws.onopen = () => {
+    linkEl.textContent = 'Blender: connected';
+    startVideo();
+  };
+  ws.onmessage = (event) => {
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (msg.t === 'answer' && pc) pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
+  };
   ws.onclose = (event) => {
+    stopVideo();
     if (event.code === CLOSE_REPLACED) {
       // Reconnecting would kick the other device out again, and so on forever.
       linkEl.textContent = 'Blender: another device took over. Reload to reconnect.';
@@ -57,6 +67,36 @@ function connect() {
     setTimeout(connect, 1000);
   };
 }
+
+// -- Camera view from Blender ----------------------------------------------
+//
+// Blender sends what its camera sees over WebRTC, which drops late or lost
+// video instead of stalling like the WebSocket would. The offer and answer
+// travel over the WebSocket. Without video in Blender it answers 'novideo'
+// and the page keeps showing the phone's own camera.
+
+async function startVideo() {
+  stopVideo();
+  if (!window.RTCPeerConnection) return;
+  pc = new RTCPeerConnection();
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.ontrack = (event) => {
+    // Show each frame as soon as it is decoded: a smooth but late view is worse.
+    event.receiver.jitterBufferTarget = 0;
+    viewEl.srcObject = new MediaStream([event.track]);
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  send({ t: 'offer', sdp: pc.localDescription.sdp });
+}
+
+function stopVideo() {
+  if (pc) pc.close();
+  pc = null;
+  viewEl.srcObject = null;
+  viewEl.hidden = true;
+}
+
+viewEl.addEventListener('playing', () => { viewEl.hidden = false; });
 
 function send(message) {
   if (ws && ws.readyState === WebSocket.OPEN) {

@@ -16,12 +16,24 @@
   /* This element is the WebXR DOM overlay root: during a session the
      browser shows it full screen over the camera image. */
   #overlay {
+    position: relative;
+    z-index: 0;
     box-sizing: border-box;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 16px;
+  }
+  /* Blender's camera view, behind the controls. */
+  #view {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
   }
   .card {
     background: rgba(0, 0, 0, 0.6);
@@ -59,6 +71,7 @@
 </head>
 <body>
 <div id="overlay">
+  <video id="view" autoplay muted playsinline disablepictureinpicture hidden></video>
   <div class="card">
     <h1>Arkam</h1>
     <p id="link">Blender: connecting…</p>
