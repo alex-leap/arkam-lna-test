@@ -100,7 +100,6 @@ function stopVideo() {
   viewEl.hidden = true;
 }
 
-
 function send(message) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(message));
