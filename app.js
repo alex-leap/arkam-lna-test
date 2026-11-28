@@ -96,7 +96,12 @@ function stopVideo() {
   viewEl.hidden = true;
 }
 
-viewEl.addEventListener('playing', () => { viewEl.hidden = false; });
+// Chrome on Android does not autoplay a hidden video, so show it as soon as
+// the first frame is decoded and start it by hand.
+viewEl.addEventListener('loadeddata', () => {
+  viewEl.hidden = false;
+  viewEl.play().catch(() => {});
+});
 
 function send(message) {
   if (ws && ws.readyState === WebSocket.OPEN) {
