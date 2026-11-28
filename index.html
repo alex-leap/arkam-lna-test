@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Arkam</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #15171a;
+    color: #f2f2f2;
+    font: 16px/1.4 system-ui, sans-serif;
+  }
+  /* This element is the WebXR DOM overlay root: during a session the
+     browser shows it full screen over the camera image. */
+  #overlay {
+    box-sizing: border-box;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px;
+  }
+  .card {
+    background: rgba(0, 0, 0, 0.6);
+    border-radius: 12px;
+    padding: 12px 16px;
+  }
+  h1 { font-size: 18px; margin: 0 0 6px; }
+  p { margin: 2px 0; }
+  #message { color: #ffb4a8; }
+  #message:empty { display: none; }
+  .buttons { display: flex; gap: 12px; }
+  button {
+    flex: 1;
+    min-height: 64px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    color: #fff;
+    background: #2f6fed;
+  }
+  button:disabled { background: #555; color: #aaa; }
+  #stop { background: #7a2e2e; flex: 0 0 30%; }
+  #gamepad { flex: 0 0 64px; padding: 0; background: #3a3d42; }
+  #gamepad[aria-pressed="true"] { background: #d98a1c; }
+  #gamepad svg { width: 36px; height: 36px; display: block; margin: auto; }
+  /* While tracking, drags and pinches move the camera instead of scrolling. */
+  #overlay.active { touch-action: none; }
+  /* In the AR session Chrome shows a "swipe to exit full screen" notice at
+     the bottom that the page cannot hide; keep the buttons above it. */
+  #overlay.xr { padding-bottom: 112px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="overlay">
+  <div class="card">
+    <h1>Arkam</h1>
+    <p id="link">Blender: connecting…</p>
+    <p id="tracking">Tracking: not started</p>
+    <p id="hint" hidden>Joystick: drag up to go where the camera looks, sideways to strafe. Pinch to zoom</p>
+    <p id="message"></p>
+  </div>
+  <div class="buttons">
+    <button id="start" disabled>Start tracking</button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="gamepad" hidden aria-pressed="false" aria-label="Joystick" title="Joystick">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.5 1.2L15 15H9l-1.8 2.2a2.6 2.6 0 0 1-4.5-1.2l-.6-3A5 5 0 0 1 7 7z"/>
+        <path d="M8 10v3M6.5 11.5h3"/>
+        <circle cx="15.5" cy="10.8" r=".6" fill="currentColor"/>
+        <circle cx="17.3" cy="12.6" r=".6" fill="currentColor"/>
+      </svg>
+    </button>
+    <button id="stop" hidden>Stop</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
