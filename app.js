@@ -18,21 +18,17 @@ const ZOOM_MAX = 20;
 const linkEl = document.getElementById('link');
 const trackingEl = document.getElementById('tracking');
 const messageEl = document.getElementById('message');
-const startBtn = document.getElementById('start');
+const recBtn = document.getElementById('rec');
 const recenterBtn = document.getElementById('recenter');
-const stopBtn = document.getElementById('stop');
 const overlayEl = document.getElementById('overlay');
-const gamepadBtn = document.getElementById('gamepad');
-const hintEl = document.getElementById('hint');
 const viewEl = document.getElementById('view');
 
 let ws = null;
 let pc = null;
 let xrSession = null;
 let simTimer = null;
-// Joystick state: whether it is on, the drag in progress, and the distance it
-// has moved the camera so far, in WebXR space, added to every pose sent.
-let stickOn = false;
+// Joystick state: the drag in progress, and the distance it has moved the
+// camera so far, in WebXR space, added to every pose sent.
 let drag = null;
 let stickOffset = [0, 0, 0];
 // Touch state while tracking: fingers down, the pinch in progress, and the zoom.
@@ -48,7 +44,7 @@ function connect() {
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
   ws = new WebSocket(new URLSearchParams(location.search).get('ws') || `${scheme}//${location.host}/ws`);
   ws.onopen = () => {
-    linkEl.textContent = 'Blender: connected';
+    setIcon(linkEl, true, 'Blender');
     startVideo();
   };
   ws.onmessage = (event) => {
@@ -58,12 +54,12 @@ function connect() {
   };
   ws.onclose = (event) => {
     stopVideo();
+    setIcon(linkEl, false, 'Blender');
     if (event.code === CLOSE_REPLACED) {
       // Reconnecting would kick the other device out again, and so on forever.
-      linkEl.textContent = 'Blender: another device took over. Reload to reconnect.';
+      messageEl.textContent = 'Another device took over Blender. Reload to reconnect.';
       return;
     }
-    linkEl.textContent = 'Blender: disconnected, retrying…';
     setTimeout(connect, 1000);
   };
 }
@@ -120,43 +116,43 @@ function sendPose(position, orientation, lost) {
 
 // -- UI --------------------------------------------------------------------
 
+function setIcon(el, on, name) {
+  el.classList.toggle('on', on);
+  el.setAttribute('aria-label', `${name}: ${on ? 'on' : 'off'}`);
+}
+
+// The record button starts tracking and, pressed again, stops it.
 function setActive(on) {
   active = on;
-  startBtn.hidden = on;
+  recBtn.classList.toggle('on', on);
+  recBtn.setAttribute('aria-label', on ? 'Stop tracking' : 'Start tracking');
   recenterBtn.hidden = !on;
-  stopBtn.hidden = !on;
-  gamepadBtn.hidden = !on;
+  drag = null;
   stickOffset = [0, 0, 0];
   zoom = 1;
   pointers.clear();
   pinch = null;
   // While tracking, touches drive the camera instead of scrolling the page.
   overlayEl.classList.toggle('active', on);
-  setStick(on);
   if (!on) {
     overlayEl.classList.remove('xr');
-    trackingEl.textContent = 'Tracking: stopped';
+    setIcon(trackingEl, false, 'Tracking');
   }
 }
 
-function setTracking(lost) {
-  trackingEl.textContent = lost ? 'Tracking: lost, rotation only' : 'Tracking: OK';
+// On while the phone knows where it is; off when ARCore lost it and only
+// rotation reaches Blender.
+function setTracking(ok) {
+  setIcon(trackingEl, ok, 'Tracking');
 }
 
 // -- Joystick --------------------------------------------------------------
 //
-// No on-screen stick: with the joystick on, a drag anywhere outside the
-// buttons works like one. The drag's distance from where the finger went down
+// No on-screen stick: while tracking, a drag anywhere outside the buttons
+// works like one. The drag's distance from where the finger went down
 // sets the speed, so the camera keeps moving while the finger is held there.
 // Up and down move along the direction the phone looks, so tilting the phone
 // and dragging up flies up or down; sideways strafes level with the ground.
-
-function setStick(on) {
-  stickOn = on;
-  drag = null;
-  gamepadBtn.setAttribute('aria-pressed', String(on));
-  hintEl.hidden = !on;
-}
 
 // Rotate vector v by unit quaternion q = [x, y, z, w].
 function rotate([x, y, z, w], [vx, vy, vz]) {
@@ -195,7 +191,7 @@ function deflection(dx, dy) {
 }
 
 function advanceStick(seconds, orientation) {
-  if (!stickOn || !drag || !(seconds > 0)) return;
+  if (!drag || !(seconds > 0)) return;
   const step = STICK_MAX_SPEED * Math.min(seconds, 0.1);
   // Screen y grows downwards; dragging up goes forward.
   const [sx, sy] = deflection(drag.x - drag.x0, drag.y - drag.y0);
@@ -214,13 +210,13 @@ function fingerGap() {
 }
 
 // One finger drives the joystick; two fingers pinch to zoom the Blender
-// camera (spread to zoom in), whether the joystick is on or not. A pinch ends
+// camera (spread to zoom in). A pinch ends
 // the drag, and the finger left after it does not start a new one.
 overlayEl.addEventListener('pointerdown', (event) => {
   if (!active || event.target.closest('button')) return;
   overlayEl.setPointerCapture(event.pointerId);
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (pointers.size === 1 && stickOn) {
+  if (pointers.size === 1) {
     drag = { id: event.pointerId, x0: event.clientX, y0: event.clientY, x: event.clientX, y: event.clientY };
   } else if (pointers.size === 2) {
     drag = null;
@@ -249,8 +245,6 @@ for (const type of ['pointerup', 'pointercancel']) {
     if (pointers.size < 2) pinch = null;
   });
 }
-
-gamepadBtn.addEventListener('click', () => setStick(!stickOn));
 
 // -- WebXR -----------------------------------------------------------------
 
@@ -304,14 +298,14 @@ async function startXR() {
       lastTime = time;
       const pose = frame.getViewerPose(space);
       if (!pose) {
-        trackingEl.textContent = 'Tracking: no pose';
+        setTracking(false);
         return;
       }
       const p = pose.transform.position;
       const q = pose.transform.orientation;
       advanceStick(seconds, [q.x, q.y, q.z, q.w]);
       sendPose([p.x, p.y, p.z], [q.x, q.y, q.z, q.w], pose.emulatedPosition);
-      setTracking(pose.emulatedPosition);
+      setTracking(!pose.emulatedPosition);
     };
     session.requestAnimationFrame(onFrame);
   } catch (err) {
@@ -340,19 +334,17 @@ function startSim() {
     advanceStick((now - last) / 1000, q);
     last = now;
     sendPose([0.5 * Math.cos(angle) - 0.5, 0, 0.5 * Math.sin(angle)], q, false);
-    setTracking(false);
+    setTracking(true);
   }, 16);
   setActive(true);
 }
 
 // -- Wiring ----------------------------------------------------------------
 
-startBtn.addEventListener('click', () => (SIM ? startSim() : startXR()));
-
-recenterBtn.addEventListener('click', () => send({ t: 'recenter' }));
-
-stopBtn.addEventListener('click', () => {
-  if (xrSession) {
+recBtn.addEventListener('click', () => {
+  if (!active) {
+    if (SIM) startSim(); else startXR();
+  } else if (xrSession) {
     xrSession.end();
   } else if (simTimer !== null) {
     clearInterval(simTimer);
@@ -362,12 +354,13 @@ stopBtn.addEventListener('click', () => {
   }
 });
 
+recenterBtn.addEventListener('click', () => send({ t: 'recenter' }));
+
 connect();
 checkSupport().then((problem) => {
   if (problem) {
     messageEl.textContent = problem;
   } else {
-    if (SIM) startBtn.textContent = 'Start simulation';
-    startBtn.disabled = false;
+    recBtn.disabled = false;
   }
 });

@@ -12,6 +12,7 @@
     background: #15171a;
     color: #f2f2f2;
     font: 16px/1.4 system-ui, sans-serif;
+    user-select: none;
   }
   /* This element is the WebXR DOM overlay root: during a session the
      browser shows it full screen over the camera image. */
@@ -35,32 +36,75 @@
     object-fit: contain;
     background: #000;
   }
-  .card {
+  /* Status icons, top left: grey when off, green when on. */
+  .status {
+    display: inline-flex;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  .status svg { width: 20px; height: 20px; display: block; color: #8a8f98; }
+  .status svg.on { color: #3ccf6e; }
+  /* Only shown when something stops tracking from working. */
+  #message {
+    margin: 8px 0 0;
+    max-width: 32em;
+    padding: 8px 12px;
+    border-radius: 8px;
     background: rgba(0, 0, 0, 0.6);
-    border-radius: 12px;
-    padding: 12px 16px;
+    color: #ffb4a8;
+    font-size: 14px;
   }
-  h1 { font-size: 18px; margin: 0 0 6px; }
-  p { margin: 2px 0; }
-  #message { color: #ffb4a8; }
   #message:empty { display: none; }
-  .buttons { display: flex; gap: 12px; }
-  button {
-    flex: 1;
-    min-height: 64px;
-    border: 0;
-    border-radius: 12px;
-    font: inherit;
-    font-size: 20px;
-    font-weight: 600;
-    color: #fff;
-    background: #2f6fed;
+  .controls {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 76px;
   }
-  button:disabled { background: #555; color: #aaa; }
-  #stop { background: #7a2e2e; flex: 0 0 30%; }
-  #gamepad { flex: 0 0 64px; padding: 0; background: #3a3d42; }
-  #gamepad[aria-pressed="true"] { background: #d98a1c; }
-  #gamepad svg { width: 36px; height: 36px; display: block; margin: auto; }
+  button {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: #fff;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Record button: red dot to start, red square to stop. */
+  #rec {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    box-sizing: border-box;
+    box-shadow: 0 0 4px rgba(0, 0, 0, 0.5);
+    display: grid;
+    place-items: center;
+  }
+  #rec::after {
+    content: "";
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: #e5322d;
+    transition: all 0.15s;
+  }
+  #rec.on::after { width: 26px; height: 26px; border-radius: 5px; }
+  #rec:disabled { opacity: 0.35; }
+  #recenter {
+    position: absolute;
+    right: 8px;
+    width: 52px;
+    height: 52px;
+  }
+  #recenter svg {
+    width: 32px;
+    height: 32px;
+    display: block;
+    margin: auto;
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+  }
   /* While tracking, drags and pinches move the camera instead of scrolling. */
   #overlay.active { touch-action: none; }
   /* In the AR session Chrome shows a "swipe to exit full screen" notice at
@@ -72,26 +116,30 @@
 <body>
 <div id="overlay">
   <video id="view" autoplay muted playsinline disablepictureinpicture hidden></video>
-  <div class="card">
-    <h1>Arkam</h1>
-    <p id="link">Blender: connecting…</p>
-    <p id="tracking">Tracking: not started</p>
-    <p id="hint" hidden>Joystick: drag up to go where the camera looks, sideways to strafe. Pinch to zoom</p>
+  <div>
+    <div class="status">
+      <svg id="link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+           stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Blender: off">
+        <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/>
+        <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>
+      </svg>
+      <svg id="tracking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+           stroke-linecap="round" role="img" aria-label="Tracking: off">
+        <circle cx="12" cy="12" r="7"/>
+        <circle cx="12" cy="12" r="2" fill="currentColor"/>
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+      </svg>
+    </div>
     <p id="message"></p>
   </div>
-  <div class="buttons">
-    <button id="start" disabled>Start tracking</button>
-    <button id="recenter" hidden>Recenter</button>
-    <button id="gamepad" hidden aria-pressed="false" aria-label="Joystick" title="Joystick">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+  <div class="controls">
+    <button id="rec" disabled aria-label="Start tracking"></button>
+    <button id="recenter" hidden aria-label="Recenter">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M7 7h10a5 5 0 0 1 4.9 6l-.6 3a2.6 2.6 0 0 1-4.5 1.2L15 15H9l-1.8 2.2a2.6 2.6 0 0 1-4.5-1.2l-.6-3A5 5 0 0 1 7 7z"/>
-        <path d="M8 10v3M6.5 11.5h3"/>
-        <circle cx="15.5" cy="10.8" r=".6" fill="currentColor"/>
-        <circle cx="17.3" cy="12.6" r=".6" fill="currentColor"/>
+        <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>
       </svg>
     </button>
-    <button id="stop" hidden>Stop</button>
   </div>
 </div>
 <script src="app.js"></script>
