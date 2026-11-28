@@ -84,6 +84,10 @@ async function startVideo() {
     // Show each frame as soon as it is decoded: a smooth but late view is worse.
     event.receiver.jitterBufferTarget = 0;
     viewEl.srcObject = new MediaStream([event.track]);
+    // Chrome on Android does not autoplay a hidden video, so show it and
+    // start it by hand.
+    viewEl.hidden = false;
+    viewEl.play().catch(() => {});
   };
   await pc.setLocalDescription(await pc.createOffer());
   send({ t: 'offer', sdp: pc.localDescription.sdp });
@@ -96,12 +100,6 @@ function stopVideo() {
   viewEl.hidden = true;
 }
 
-// Chrome on Android does not autoplay a hidden video, so show it as soon as
-// the first frame is decoded and start it by hand.
-viewEl.addEventListener('loadeddata', () => {
-  viewEl.hidden = false;
-  viewEl.play().catch(() => {});
-});
 
 function send(message) {
   if (ws && ws.readyState === WebSocket.OPEN) {
