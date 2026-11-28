@@ -103,8 +103,38 @@
     height: 32px;
     display: block;
     margin: auto;
+  }
+  #stabilizer {
+    position: absolute;
+    left: 8px;
+    width: 52px;
+    height: 52px;
+    color: #8a8f98;
+  }
+  #stabilizer.on { color: #3ccf6e; }
+  #recenter svg, #stabilizer svg, #horizon svg {
     filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
   }
+  #stabilizer svg { width: 30px; height: 30px; display: block; margin: auto; }
+  /* Stabilizer settings, shown above the controls while it is on. */
+  #modes {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  #modes button {
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background: rgba(0, 0, 0, 0.45);
+    color: #d8dade;
+    font: 13px system-ui, sans-serif;
+  }
+  #modes button[aria-pressed="true"] { border-color: #3ccf6e; color: #3ccf6e; }
+  #modes #horizon { padding: 3px 8px; }
+  #horizon svg { width: 22px; height: 22px; display: block; }
   /* While tracking, drags and pinches move the camera instead of scrolling. */
   #overlay.active { touch-action: none; }
   /* In the AR session Chrome shows a "swipe to exit full screen" notice at
@@ -132,7 +162,27 @@
     </div>
     <p id="message"></p>
   </div>
+  <div>
+  <div id="modes" hidden>
+    <button data-mode="smooth" aria-pressed="false">Smooth</button>
+    <button data-mode="gimbal" aria-pressed="false">Gimbal</button>
+    <button data-mode="steadicam" aria-pressed="false">Steadicam</button>
+    <button id="horizon" aria-pressed="false" aria-label="Level horizon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+           stroke-linecap="round" aria-hidden="true">
+        <path d="M2 12h6M16 12h6"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+    </button>
+  </div>
   <div class="controls">
+    <button id="stabilizer" aria-pressed="false" aria-label="Stabilizer: off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+           stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="7" y="3" width="10" height="7" rx="1.5"/>
+        <path d="M12 10v3M8 13h8M12 13v8"/>
+      </svg>
+    </button>
     <button id="rec" disabled aria-label="Start tracking"></button>
     <button id="recenter" hidden aria-label="Recenter">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
@@ -140,6 +190,7 @@
         <path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/>
       </svg>
     </button>
+  </div>
   </div>
 </div>
 <script src="app.js"></script>

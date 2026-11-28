@@ -20,6 +20,9 @@ const trackingEl = document.getElementById('tracking');
 const messageEl = document.getElementById('message');
 const recBtn = document.getElementById('rec');
 const recenterBtn = document.getElementById('recenter');
+const stabilizerBtn = document.getElementById('stabilizer');
+const modesEl = document.getElementById('modes');
+const horizonBtn = document.getElementById('horizon');
 const overlayEl = document.getElementById('overlay');
 const viewEl = document.getElementById('view');
 
@@ -36,6 +39,13 @@ let active = false;
 const pointers = new Map();
 let pinch = null;
 let zoom = 1;
+// Stabilizer: on or off, the kind of smoothing, and whether the horizon is
+// kept level. Blender does the smoothing; the page only says which. The
+// choice is remembered on the phone.
+const stab = { on: false, mode: 'smooth', horizon: false };
+try {
+  Object.assign(stab, JSON.parse(localStorage.getItem('arkam.stabilizer') || '{}'));
+} catch {}
 
 // -- Link to Blender -------------------------------------------------------
 
@@ -111,6 +121,7 @@ function sendPose(position, orientation, lost) {
     q: orientation.map((v) => +v.toFixed(6)),
     lost,
     z: +zoom.toFixed(4),
+    ...(stab.on && { s: stab.mode, h: stab.horizon }),
   });
 }
 
@@ -138,6 +149,18 @@ function setActive(on) {
     overlayEl.classList.remove('xr');
     setIcon(trackingEl, false, 'Tracking');
   }
+}
+
+function showStabilizer() {
+  stabilizerBtn.classList.toggle('on', stab.on);
+  stabilizerBtn.setAttribute('aria-pressed', stab.on);
+  stabilizerBtn.setAttribute('aria-label', `Stabilizer: ${stab.on ? 'on' : 'off'}`);
+  modesEl.hidden = !stab.on;
+  for (const button of modesEl.querySelectorAll('[data-mode]')) {
+    button.setAttribute('aria-pressed', button.dataset.mode === stab.mode);
+  }
+  horizonBtn.setAttribute('aria-pressed', stab.horizon);
+  localStorage.setItem('arkam.stabilizer', JSON.stringify(stab));
 }
 
 // On while the phone knows where it is; off when ARCore lost it and only
@@ -355,6 +378,12 @@ recBtn.addEventListener('click', () => {
 });
 
 recenterBtn.addEventListener('click', () => send({ t: 'recenter' }));
+stabilizerBtn.addEventListener('click', () => { stab.on = !stab.on; showStabilizer(); });
+horizonBtn.addEventListener('click', () => { stab.horizon = !stab.horizon; showStabilizer(); });
+for (const button of modesEl.querySelectorAll('[data-mode]')) {
+  button.addEventListener('click', () => { stab.mode = button.dataset.mode; showStabilizer(); });
+}
+showStabilizer();
 
 connect();
 checkSupport().then((problem) => {
